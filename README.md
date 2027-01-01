@@ -30,6 +30,10 @@ Necesita `grub-mkfont`, ImageMagick y `python3`; si faltan, los instala con
 - El script **no tiene `--probar` ni `--si`**: aplica en cuanto lo corres y pide
   confirmacion solo si hay terminal interactiva. Para deshacerlo usa
   `--restaurar`.
+- Funciona igual desde archivo (`bash instalar-fondo-grub.sh`) que por tuberia
+  (`curl ... | sudo bash -s --`): si detecta que no puede releer el script desde
+  la entrada, baja una copia completa del repo a un temporal y se re-ejecuta desde
+  archivo (asi puede leer la imagen embebida y la ayuda). Necesita `curl` o `wget`.
 
 ## Aplicar el fondo (resolucion automatica)
 

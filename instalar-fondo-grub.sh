@@ -18,6 +18,30 @@
 # =====================================================================
 set -euo pipefail
 
+# Si se ejecuta por tuberia (curl -fsSL ... | sudo bash -s -- ...), bash ya no puede
+# releer el script desde la entrada (la consumio al arrancar): se descarga una copia
+# completa del repo y se re-ejecuta desde archivo, que es lo unico que permite leer
+# la imagen embebida (va al final del archivo) y la ayuda.
+SELF_TMP="${SELF_TMP:-}"
+SELF_DIR=""
+if [ -z "$SELF_TMP" ] && { [ ! -f "$0" ] || [ ! -r "$0" ]; }; then
+  RAW_URL="https://raw.githubusercontent.com/Richiestone18/instalar-fondo-grub/main/instalar-fondo-grub.sh"
+  SELF_DIR=$(mktemp -d) || { echo "error: no pude crear directorio temporal" >&2; exit 1; }
+  SELF_TMP="$SELF_DIR/instalar-fondo-grub.sh"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$RAW_URL" -o "$SELF_TMP" || { echo "error: no pude descargar $RAW_URL" >&2; exit 1; }
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$SELF_TMP" "$RAW_URL" || { echo "error: no pude descargar $RAW_URL" >&2; exit 1; }
+  else
+    echo "error: hace falta curl o wget para ejecutar este script por tuberia." >&2
+    echo "Descarga el script y ejecutalo desde archivo: bash instalar-fondo-grub.sh" >&2
+    exit 1
+  fi
+  [ "$(wc -c < "$SELF_TMP")" -gt 1000000 ] || { echo "error: la copia descargada llego incompleta" >&2; exit 1; }
+  exec env SELF_TMP="$SELF_TMP" bash "$SELF_TMP" "$@"
+fi
+if [ -n "$SELF_TMP" ]; then SELF_DIR=$(dirname "$SELF_TMP"); fi
+
 THEME_NAME="deskset"
 EMBED_MARK="__DESKSET_IMG_B64__"
 IMAGE=""
@@ -31,7 +55,7 @@ msg()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 ok()   { printf '  \033[1;32mok\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33maviso:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -158,7 +182,7 @@ THEME_TXT="$THEME_DIR/theme.txt"
 BACKUP_ROOT="$BOOTDIR/themes/$THEME_NAME-respaldos"
 GRUB_CFG="$BOOTDIR/grub.cfg"
 LOG=$(mktemp)
-cleanup() { local rc=$?; rm -f "$LOG"; [ -z "$WORK" ] || rm -rf "$WORK"; return $rc; }
+cleanup() { local rc=$?; rm -f "$LOG"; [ -z "$WORK" ] || rm -rf "$WORK"; [ -z "$SELF_DIR" ] || rm -rf "$SELF_DIR"; return $rc; }
 trap cleanup EXIT
 
 regen() {
